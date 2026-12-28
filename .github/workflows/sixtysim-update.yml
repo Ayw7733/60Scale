@@ -45,7 +45,6 @@ jobs:
           echo "Changed lines: $lines"
           if [ "$lines" -gt 0 ]; then
             git diff --stat -- Data.lua
-            git diff --word-diff=porcelain -U0 -- Data.lua | grep -E '^[+-]' | cut -c1-300 | sed -n '1,120p' || true
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -111,11 +110,12 @@ jobs:
           ids=$(curl -fsS -H "X-Api-Token: $CF_API_TOKEN" https://wow.curseforge.com/api/game/versions \
             | jq -c '[.[] | select(.name | test("^1\\.60\\.")) | .id]')
           if [ "$ids" = "[]" ]; then echo "::error::No 1.60.x game versions found on CurseForge."; exit 1; fi
+          notes=$(awk '/^## /{n++} n==1' CHANGELOG.md)
           meta=$(jq -nc --arg name "60 Scale $VER" --argjson ids "$ids" \
-            --arg log "New SixtySim stat weights (data of $GEN). $TUNING" \
-            '{displayName:$name, changelog:$log, changelogType:"text", gameVersions:$ids, releaseType:"release",
+            --arg log "SixtySim stat weights: data of $GEN. $TUNING"$'\n\n'"$notes" \
+            '{displayName:$name, changelog:$log, changelogType:"markdown", gameVersions:$ids, releaseType:"release",
               relations:{projects:[{slug:"pawn", type:"requiredDependency"}]}}')
-          curl -fsS -H "X-Api-Token: $CF_API_TOKEN" \
+          curl --fail-with-body -sS -H "X-Api-Token: $CF_API_TOKEN" \
             --form-string "metadata=$meta" -F "file=@$FILE" \
             "https://wow.curseforge.com/api/projects/$CF_PROJECT_ID/upload-file"
           echo
