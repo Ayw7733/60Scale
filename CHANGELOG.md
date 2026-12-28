@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2-alpha (2026-12-28)
+
+- Gearing Analyzer: hovering your own gear shows one tooltip, without the "Equipped" copy of the same item next to it.
+- New SixtySim numbers now ship to CurseForge automatically, checked every Tuesday and Friday.
+
 ## 1.0.1-alpha (2026-12-28)
 
 - Gearing Analyzer: "Replace these first" now lists only pieces much weaker than the rest of your gear (below 60% of your median Pawn score), so it no longer tells you to swap gear that is fine.

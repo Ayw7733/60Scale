@@ -35,7 +35,8 @@ function LuaStr($s) {
 	if ($null -eq $s) { return 'nil' }
 	'"' + ([string]$s -replace '\\', '\\' -replace '"', '\"' -replace "`r", '' -replace "`n", '\n') + '"'
 }
-function Num($d) { ([double]$d).ToString('0.####', $inv) }
+# PowerShell 7 writes tiny negatives as -0 and Windows PowerShell as 0; use 0 so a rerun shows no false change.
+function Num($d) { ([double]$d).ToString('0.####', $inv) -replace '^-0$', '0' }
 
 # SixtySim's gear page for a build lists, per slot, the enchant its sims use. A page holds a few
 # gear sets (fights and weapon choices): keep every different enchant per slot, in page order.

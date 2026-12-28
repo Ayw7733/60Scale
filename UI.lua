@@ -124,6 +124,13 @@ local function Button(parent, text, w, onClick)
 	return b
 end
 
+-- Tooltip for gear you are wearing. Without this, "always compare items" shows the same item twice.
+-- Call after SetOwner; the game clears the flag when the tooltip hides.
+local function ShowWornItem(slot)
+	if GameTooltip_SuppressAutomaticCompareItem then GameTooltip_SuppressAutomaticCompareItem(GameTooltip) end
+	GameTooltip:SetInventoryItem("player", slot)
+end
+
 local function Tip(widget, title, body)
 	widget:HookScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -325,7 +332,7 @@ local function CardBox(parent, w, h)
 		t:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			if self.slot and GetInventoryItemLink("player", self.slot) then
-				GameTooltip:SetInventoryItem("player", self.slot)
+				ShowWornItem(self.slot)
 			else
 				GameTooltip:SetText(self.label:GetText() or "", 1, 1, 1)
 				GameTooltip:AddLine("Nothing equipped here.", nil, nil, nil, true)
@@ -348,7 +355,7 @@ local function CardBox(parent, w, h)
 		r.text:SetPoint("RIGHT", r, "RIGHT", -4, 0); r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(false)
 		r:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			if self.slot and GetInventoryItemLink("player", self.slot) then GameTooltip:SetInventoryItem("player", self.slot)
+			if self.slot and GetInventoryItemLink("player", self.slot) then ShowWornItem(self.slot)
 			else GameTooltip:SetText(self.text:GetText() or "", 1, 1, 1) end
 			GameTooltip:Show()
 		end)
