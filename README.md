@@ -46,7 +46,7 @@ Not affiliated with SixtySim or Pawn. Stat weights: SixtySim (sixtysim.com), use
 
 ## Getting new numbers from SixtySim
 
-Add-ons can't go online, so updates are downloaded outside the game:
+New numbers, including Blizzard's class changes once SixtySim has simmed them, are published here and on CurseForge every Tuesday and Friday, so the CurseForge app keeps you current. To download them yourself instead, double-click `Updater\Install-AutoUpdate.cmd` once (Windows) and it runs on the same days. Or by hand:
 
 1. Double-click `Updater\Update.cmd` (Windows).
 2. In game: `/reload`, then `/ssscale` > Scale Updater > **Add New Pawn Scales**.
