@@ -1070,13 +1070,21 @@ local function BuildCharPage(page)
 			G[#G + 1] = { sev = "red", fix = #empty, title = format("%d empty slot%s", #empty, #empty > 1 and "s" or ""),
 				text = "Put anything here: any item is an upgrade.", items = empty }
 		end
-		if #scored > 0 then
+		-- Flag a piece only when it is clearly behind the rest of your gear: its score for its slot
+		-- is under 60% of your typical (median) piece. Even gear gets no card at all.
+		if #scored >= 4 then
+			local mid = #scored / 2
+			local median = (#scored % 2 == 1) and scored[ceil(mid)].score or (scored[mid].score + scored[mid + 1].score) / 2
 			local items = {}
-			for i = 1, min(3, #scored) do
-				items[#items + 1] = { slot = scored[i].id, label = scored[i].slotName, value = format("%.1f", scored[i].value) }
+			for i = 1, #scored do
+				if #items < 3 and median > 0 and scored[i].score < median * 0.6 then
+					items[#items + 1] = { slot = scored[i].id, label = scored[i].slotName, value = format("%.1f", scored[i].value) }
+				end
 			end
-			G[#G + 1] = { sev = "orange", fix = #items, title = "Replace these first",
-				text = "Your weakest pieces for their slot (Pawn score below each).", items = items }
+			if #items > 0 then
+				G[#G + 1] = { sev = "orange", fix = #items, title = "Replace these first",
+					text = "Much weaker than the rest of your gear (Pawn score below each).", items = items }
+			end
 		end
 		if #bestNames > 0 then
 			local crit = Worth("crit")
