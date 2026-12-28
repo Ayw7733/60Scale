@@ -788,6 +788,16 @@ end
 -- time, but 1% of spells always miss, so only 16% hit can help.
 local SPELL_HIT_CAP, MELEE_HIT_CAP = 16, 8
 
+-- What one point of a stat costs an item, next to one point of a main stat (classic item
+-- budget). Used to rank "On new gear, look for" by what an item actually gives you.
+local BUDGET_COST = {
+	StatStrength = 1, StatAgility = 1, StatStamina = 1, StatIntellect = 1, StatSpirit = 1,
+	StatMP5 = 2.5, StatAttackPower = 0.5, StatRangedAttackPower = 0.4, StatFeralAttackPower = 0.25,
+	StatSpellDamage = 0.86, StatHealingPower = 0.45, StatSpellPiercing = 0.8,
+	StatArcaneDamage = 0.7, StatFireDamage = 0.7, StatFrostDamage = 0.7, StatNatureDamage = 0.7,
+	StatShadowDamage = 0.7, StatHolyDamage = 0.7, StatDefenseRating = 1.2, StatBonusArmor = 0.07,
+}
+
 local SLOTS = {
 	{ 1, "Head", 1 }, { 2, "Neck", 0.5625 }, { 3, "Shoulder", 0.75 }, { 15, "Back", 0.5625 }, { 5, "Chest", 1 },
 	{ 9, "Wrist", 0.5625 }, { 10, "Hands", 0.75 }, { 6, "Waist", 0.75 }, { 7, "Legs", 1 }, { 8, "Feet", 0.75 },
@@ -997,13 +1007,14 @@ local function BuildCharPage(page)
 		end
 		stats:SetText(table.concat(L, "\n"))
 
-		-- Best stats of this build, for "look for" lines.
+		-- Best stats of this build, for "look for" lines. Ranked by value per item-budget point, not
+		-- per stat point: an item gives far more healing (or spell damage) than MP5 or Spirit.
 		local points, pct = {}, {}
 		for stat, w in pairs(b.raw) do
 			local name, per = ns.StatInfo(stat)
 			if w > 0.0005 then
 				if per == "1 %" then pct[#pct + 1] = { name, w }
-				elseif per == "point" and not stat:find("Rating$") then points[#points + 1] = { name, w } end
+				elseif per == "point" and BUDGET_COST[stat] then points[#points + 1] = { name, w / BUDGET_COST[stat] } end
 			end
 		end
 		table.sort(points, function(x, z) return x[2] > z[2] end)
