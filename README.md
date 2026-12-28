@@ -23,8 +23,8 @@ Not affiliated with SixtySim or Pawn. Stat weights: SixtySim (sixtysim.com), use
 **Show my stats:** your stats and your hit against the boss cap.
 ![Gearing analyzer with stats](screenshots/2-gearing-analyzer-stats.png)
 
-**Pawn tooltips:** SixtySim scores on every item.
-![Pawn tooltip with SixtySim scores](screenshots/7-pawn-tooltip.png)
+**Pawn tooltips:** see how much each item upgrades every SixtySim build.
+![Pawn upgrade tooltip with SixtySim scales](screenshots/7-pawn-upgrade-tooltip.png)
 
 **Pawn:** every SixtySim scale, added to Pawn.
 ![SixtySim scales in Pawn](screenshots/6-pawn-scales.png)
