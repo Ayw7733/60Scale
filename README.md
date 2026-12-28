@@ -44,12 +44,9 @@ Not affiliated with SixtySim or Pawn. Stat weights: SixtySim (sixtysim.com), use
 2. Put the `60Scale` folder in `World of Warcraft\_forever_\Interface\AddOns\`.
 3. Restart the game, then type `/ssscale`.
 
-## Getting new numbers from SixtySim
+## Always up to date
 
-New numbers, including Blizzard's class changes once SixtySim has simmed them, are published here and on CurseForge every Tuesday and Friday, so the CurseForge app keeps you current. To download them yourself instead, double-click `Updater\Install-AutoUpdate.cmd` once (Windows) and it runs on the same days. Or by hand:
-
-1. Double-click `Updater\Update.cmd` (Windows).
-2. In game: `/reload`, then `/ssscale` > Scale Updater > **Add New Pawn Scales**.
+New SixtySim numbers, including Blizzard's class changes, ship as a 60 Scale update every Tuesday and Friday. Update in the CurseForge app like any other add-on, then press **Add New Pawn Scales** in game.
 
 ## Slash commands
 
