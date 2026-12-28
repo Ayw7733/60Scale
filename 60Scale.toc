@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: 60 Scale
+## Notes: Stat weights from SixtySim (sixtysim.com) in Pawn, added when you choose. Scale visualizer and gearing analyzer. /ssscale
+## Author: Ayw7733
+## Version: 1.0.0-alpha
+## Dependencies: Pawn
+## SavedVariables: SixtySimPawnDB
+## SavedVariablesPerCharacter: SixtySimPawnCharDB
+## AddonCompartmentFunc: SixtySimPawn_Compartment
+## Category: Equipment
+## IconTexture: Interface\Icons\Ability_Druid_BalanceofPower
+
+Data.lua
+Core.lua
+UI.lua
+Minimap.lua
