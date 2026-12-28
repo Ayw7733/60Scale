@@ -6,12 +6,37 @@ A WoW Forever add-on that puts [SixtySim](https://sixtysim.com) stat weights int
 
 Not affiliated with SixtySim or Pawn. Stat weights: SixtySim (sixtysim.com), used with credit.
 
+![Character Gearing Analyzer](screenshots/1-gearing-analyzer.png)
+
 ## What it does
 
 - **Scale Updater:** adds SixtySim's Pawn scales for every class and spec (49 builds). It only adds and updates its own scales; your Pawn scales are never changed. One click shows only your class's new scales in tooltips, and one click restores everything.
 - **Stat Visualizer:** shows each scale with one base stat = 1 and every other stat weighted against it.
 - **Character Gearing Analyzer:** reads your talents (including feral bear vs cat), then lists your gear issues and enchant issues as numbered cards, with SixtySim's best-in-slot enchants and your hit against the boss cap (melee 8%, spell 16%).
 - **Minimap button:** left-click opens the window, right-click opens Pawn, drag to move.
+
+## Screenshots
+
+**Character Gearing Analyzer:** gear and enchant issues for your build, with SixtySim's best enchants.
+![Gearing analyzer](screenshots/1-gearing-analyzer.png)
+
+**Show my stats:** your stats and your hit against the boss cap.
+![Gearing analyzer with stats](screenshots/2-gearing-analyzer-stats.png)
+
+**Pawn tooltips:** SixtySim scores on every item.
+![Pawn tooltip with SixtySim scores](screenshots/7-pawn-tooltip.png)
+
+**Pawn:** every SixtySim scale, added to Pawn.
+![SixtySim scales in Pawn](screenshots/6-pawn-scales.png)
+
+**Stat Visualizer:** pick a base stat = 1 and see every other stat against it.
+![Stat visualizer](screenshots/3-stat-visualizer.png)
+
+**Scale Updater:** add, filter or restore Pawn scales in one click.
+![Scale updater](screenshots/4-scale-updater.png)
+
+**Minimap button**
+![Minimap button](screenshots/5-minimap-button.png)
 
 ## Install
 
