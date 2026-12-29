@@ -55,16 +55,6 @@ jobs:
           echo "generated=$gen" >> "$GITHUB_OUTPUT"
           echo "tuning=$tuning" >> "$GITHUB_OUTPUT"
 
-      - name: Commit the new data
-        if: github.ref == 'refs/heads/main' && steps.diff.outputs.changed == 'true'
-        shell: bash
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add Data.lua
-          git commit -m "SixtySim data of ${{ steps.diff.outputs.generated }}"
-          git push
-
       # Runs every time, uploads nothing: a dead token should fail here, not on the day the numbers change.
       - name: Check the CurseForge token
         shell: bash
@@ -120,3 +110,14 @@ jobs:
             "https://wow.curseforge.com/api/projects/$CF_PROJECT_ID/upload-file"
           echo
           echo "Published $FILE to CurseForge."
+
+      # After the upload: if CurseForge fails, the next run still sees the change and tries again.
+      - name: Commit the new data
+        if: github.ref == 'refs/heads/main' && steps.diff.outputs.changed == 'true'
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Data.lua
+          git commit -m "SixtySim data of ${{ steps.diff.outputs.generated }}"
+          git push

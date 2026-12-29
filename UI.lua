@@ -816,19 +816,23 @@ local ENCHANTABLE = { [1] = true, [2] = true, [3] = true, [5] = true, [7] = true
 local PAGE_SLOT = { [11] = "Finger 1", [12] = "Finger 2" }
 
 -- From SixtySim's list for a slot: the enchant that fits the item worn (2H or one-hand weapon,
--- shield or not), and one alternative if there is one.
+-- shield or not), and one alternative if there is one. A two-hander takes 2H enchants first, then
+-- plain "Enchant Weapon" ones (SixtySim's own two-hand builds use those).
 local function PickEnchant(list, loc)
 	if type(list) ~= "table" or #list ==0 then return nil end
-	local fits = {}
+	local fits, plain = {}, {}
 	for _, name in ipairs(list) do
 		local twoHand, shield = name:find("2H") ~= nil, name:find("Shield") ~= nil
 		local ok = true
-		if loc == "INVTYPE_2HWEAPON" and not twoHand and name:find("Weapon") then ok = false end
 		if loc and loc ~= "INVTYPE_2HWEAPON" and twoHand then ok = false end
 		if loc == "INVTYPE_SHIELD" and name:find("Weapon") then ok = false end
 		if loc and loc ~= "INVTYPE_SHIELD" and shield then ok = false end
-		if ok then fits[#fits + 1] = name end
+		if ok then
+			local t = (loc == "INVTYPE_2HWEAPON" and not twoHand) and plain or fits
+			t[#t + 1] = name
+		end
 	end
+	for _, name in ipairs(plain) do fits[#fits + 1] = name end
 	if #fits == 0 then return nil end
 	return fits[1], fits[2]
 end
@@ -852,13 +856,22 @@ local function BestSchool(f)
 	return best
 end
 
+-- Hit %, or nil when the game hides the number (then no hit card, instead of a false "0%").
+local function HitPercent(f, rating)
+	if type(f) == "function" and issecretvalue then
+		local ok, v = pcall(f)
+		if ok and issecretvalue(v) then return nil end
+	end
+	return (Call(f) or 0) + rating
+end
+
 local function PlayerStats()
 	local s = {}
 	s.sp = GetSpellBonusDamage and BestSchool(GetSpellBonusDamage) or nil
 	s.heal = Call(GetSpellBonusHealing)
 	s.scrit = GetSpellCritChance and BestSchool(GetSpellCritChance) or nil
 	local shitR = (CR_HIT_SPELL and Call(GetCombatRatingBonus, CR_HIT_SPELL)) or 0
-	s.shit = (Call(GetSpellHitModifier) or 0) + shitR
+	s.shit = HitPercent(GetSpellHitModifier, shitR)
 	s.shaste = Call(UnitSpellHaste, "player")
 	local base, pos, neg = Call(UnitAttackPower, "player")
 	s.ap = base and (base + (pos or 0) + (neg or 0)) or nil
@@ -867,7 +880,7 @@ local function PlayerStats()
 	s.crit = Call(GetCritChance)
 	s.rcrit = Call(GetRangedCritChance)
 	local mhitR = (CR_HIT_MELEE and Call(GetCombatRatingBonus, CR_HIT_MELEE)) or 0
-	s.hit = (Call(GetHitModifier) or 0) + mhitR
+	s.hit = HitPercent(GetHitModifier, mhitR)
 	s.haste = Call(GetMeleeHaste)
 	for i, key in ipairs({ "str", "agi", "sta", "int", "spi" }) do s[key] = select(2, Call(UnitStat, "player", i)) end
 	s.armor = select(2, Call(UnitArmor, "player"))
@@ -1056,7 +1069,8 @@ local function BuildCharPage(page)
 					local best, alt
 					if bis then
 						best, alt = PickEnchant(bis[PAGE_SLOT[id] or slotName], loc)
-						enchantable = best ~= nil
+						-- A one-hander when SixtySim lists only 2H enchants: still say it is bare.
+						enchantable = best ~= nil or (id == 16 and bis[slotName] ~= nil and #bis[slotName] > 0)
 					end
 					if enchantable then
 						enchantRows[#enchantRows + 1] = { id = id, slotName = slotName, link = link, ok = hasEnchant, best = best, alt = alt }
@@ -1126,6 +1140,8 @@ local function BuildCharPage(page)
 			if r.best then
 				t.text = Colored(GREY, r.slotName .. ":  ") .. Colored(r.ok and "ffffff" or GOLD, ShortEnchant(r.best))
 					.. (r.alt and Colored(GREY, "  or " .. ShortEnchant(r.alt)) or "")
+			else
+				t.text = Colored(GREY, r.slotName .. ":  SixtySim lists only two-hander enchants")
 			end
 			if r.ok then doneItems[#doneItems + 1] = t else missingItems[#missingItems + 1] = t end
 		end
