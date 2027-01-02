@@ -2,12 +2,16 @@
 # SixtySim has simmed it). If the numbers changed, commit Data.lua and publish a new file to
 # CurseForge, so everyone using the CurseForge app gets them automatically.
 #
+# A version is finished when "## Version" in 60Scale.toc is raised. Each uploaded version gets the tag
+# v<version>; no tag means it is still waiting, and Friday's run uploads it even with unchanged numbers.
+#
 # Needs one repository secret: CF_API_TOKEN (CurseForge > Profile > API tokens).
 name: Twice-weekly SixtySim update
 
 on:
   schedule:
-    - cron: '17 6 * * 2,5'   # 06:17 UTC every Tuesday and Friday
+    - cron: '17 6 * * 2'   # 06:17 UTC every Tuesday: release only when the numbers changed
+    - cron: '17 6 * * 5'   # every Friday: also release a finished version that is still waiting
   workflow_dispatch:
     inputs:
       force:
@@ -55,6 +59,26 @@ jobs:
           echo "generated=$gen" >> "$GITHUB_OUTPUT"
           echo "tuning=$tuning" >> "$GITHUB_OUTPUT"
 
+      - name: Is a finished version waiting?
+        id: waiting
+        shell: bash
+        env:
+          CRON: ${{ github.event.schedule }}
+        run: |
+          base=$(grep -oP '^## Version: \K\S+' 60Scale.toc)
+          tag=$(git ls-remote --tags origin "refs/tags/v$base")
+          echo "version=$base" >> "$GITHUB_OUTPUT"
+          if [ -n "$tag" ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Version $base is already on CurseForge."
+          elif [ "$CRON" = '17 6 * * 5' ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Version $base is waiting; releasing it."
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Version $base is waiting for Friday's run, or for new numbers."
+          fi
+
       # Runs every time, uploads nothing: a dead token should fail here, not on the day the numbers change.
       - name: Check the CurseForge token
         shell: bash
@@ -71,7 +95,7 @@ jobs:
           echo "::notice::CurseForge accepted the token. WoW Forever versions: $names"
 
       - name: Build the zip
-        if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || inputs.force)
+        if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || steps.waiting.outputs.release == 'true' || inputs.force)
         id: zip
         shell: bash
         run: |
@@ -86,7 +110,7 @@ jobs:
           echo "file=60Scale-$ver.zip" >> "$GITHUB_OUTPUT"
 
       - name: Publish to CurseForge
-        if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || inputs.force)
+        if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || steps.waiting.outputs.release == 'true' || inputs.force)
         shell: bash
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -110,6 +134,17 @@ jobs:
             "https://wow.curseforge.com/api/projects/$CF_PROJECT_ID/upload-file"
           echo
           echo "Published $FILE to CurseForge."
+
+      - name: Mark the version as released
+        if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || steps.waiting.outputs.release == 'true' || inputs.force)
+        shell: bash
+        env:
+          TAG: v${{ steps.waiting.outputs.version }}
+        run: |
+          if [ -z "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
 
       # After the upload: if CurseForge fails, the next run still sees the change and tries again.
       - name: Commit the new data
