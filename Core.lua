@@ -63,37 +63,64 @@ local PercentStats = {
 }
 local MergedStats = { SpellCritRating = "CritRating", SpellHitRating = "HitRating", SpellHasteRating = "HasteRating" }
 
--- What 1% hit is worth below the hit cap, in points of the build's reference stat. SixtySim weighs hit
--- on gear that is already at the cap, so it gives little or none. Measured 2027-01-02 on the simulator at
--- sixtysim.com, 1 boss 3 min, Phase 1 set: the damage (tanks: threat) lost with 6% less hit, per 1%,
--- divided by what 1 point of the reference stat adds; 2500 fights a run. Pawn can't lower a weight at
--- the cap, so the Gearing Analyzer says when hit is capped. Builds not listed keep SixtySim's weight:
--- healers, and the tank sets that are not about threat alone.
-ns.HitBelowCap = {
-	balance = 11.3, feral = 7.8, feral_bear = 25.8,
-	beast_mastery = 11.4, marksmanship_lone_wolf = 13, marksmanship = 15.3, survival_weave = 13, survival_melee = 15.8,
-	fire = 17.8, frost = 15.2, arcane = 18.1, frostfire = 17.4,
-	retribution = 31.5, retribution_classic = 24.9, shockadin = 30.6, prot_paladin = 51.3,
-	shadow = 12.8, smite = 8.6,
-	combat_swords = 20.7, mutilate = 25.3, subtlety = 26.6,
-	elemental = 16.6, enhancement = 73.5,
-	affliction = 7.1, demonology = 13.9, destruction_succubus = 12.6, destruction = 13.7, ds_ruin = 11.7,
-	fury = 21.1, fury_2h = 21.8, arms = 23, prot_warrior = 20, prot_warrior_furyprot = 16.6,
+-- What 1% hit is worth, { below the cap, past the cap }, in points of the build's reference stat.
+-- SixtySim weighs hit on gear that sits at the cap, so its one number fits neither side. Measured
+-- 2027-01-02 on the simulator at sixtysim.com (WoW Forever rules), 1 boss 3 min, Phase 1 set, 2500
+-- fights a run: the damage (tanks: threat) won per 1% hit on each side of the cap, divided by what
+-- 1 point of the reference stat adds. Past the cap, hit still helps what the cap does not cover:
+-- white swings with two weapons, and a melee build's spells and poisons.
+ns.HitWeights = {
+	balance = { 11.3, 0 }, feral = { 7.5, 0.1 }, feral_bear = { 28.9, 0.5 },
+	beast_mastery = { 11.4, 0 }, marksmanship_lone_wolf = { 12.9, 0.3 }, marksmanship = { 15.3, 0.3 },
+	survival_weave = { 14.3, 1.8 }, survival_melee = { 24.5, 9.7 },
+	fire = { 19, 0 }, frost = { 16.9, 0 }, arcane = { 18.4, 0 }, frostfire = { 18.4, 10.1 },
+	retribution = { 33.1, 3.5 }, retribution_classic = { 26, 2.9 }, shockadin = { 31.5, 1.9 },
+	prot_paladin = { 50.1, 5.5 },
+	shadow = { 9.8, 0.2 }, smite = { 12.3, 2.7 },
+	combat_swords = { 40, 20.4 }, mutilate = { 39.8, 27.9 }, subtlety = { 41.6, 16.1 },
+	elemental = { 17, 0 }, enhancement = { 72, 0 },
+	affliction = { 6.4, 0 }, demonology = { 13.7, 0 }, destruction_succubus = { 11.7, 0 },
+	destruction = { 13.8, 0 }, ds_ruin = { 11.6, 0 },
+	fury = { 21.9, 8.5 }, fury_2h = { 23.9, 1.5 }, arms = { 23, 0.3 }, prot_warrior = { 20, 1.7 },
+	prot_warrior_furyprot = { 16.8, 1.3 },
+}
+-- Tank sets that are not about threat alone: below the cap SixtySim's own number, past it that number
+-- scaled the way the same class's threat build scales. Healers have none.
+local HIT_LIKE = {
+	feral_bear_balanced = "feral_bear", feral_bear_mitigation = "feral_bear",
+	prot_paladin_balanced = "prot_paladin", prot_paladin_mitigation = "prot_paladin",
+	prot_warrior_balanced = "prot_warrior", prot_warrior_mitigation = "prot_warrior",
 }
 
--- A copy of a build's weights with hit at its below-cap value, unless SixtySim's is higher.
-local function WithHit(key, class, ref, raw)
-	local hit = ns.HitBelowCap[key]
-	if not hit then return raw end
-	local out = {}
-	for stat, w in pairs(raw) do out[stat] = w end
-	local stats = ref == "Spell damage" and { "Spell" } or class == "Hunter" and { "Melee", "Ranged" }
+-- Hit needed against a raid boss (level 63) in WoW Forever: melee and ranged abilities miss 8%, spells
+-- 17%. Classic's "1% of spells always miss" is gone, so the last point counts too.
+ns.SPELL_HIT_CAP, ns.MELEE_HIT_CAP = 17, 8
+-- Builds with a hit talent for some schools only (Precision, Shadow Focus, Holy Precision). Whether the
+-- character sheet counts those is not known, so these builds go by the hit on worn gear: 17% less the talent.
+-- It is the cap of the spells the talent covers; Frostfire's fire spells still gain up to 17%.
+ns.GEAR_HIT_CAP = { frost = 11, frostfire = 14, shadow = 12, smite = 5 }
+
+local function HitStats(class, ref)
+	return ref == "Spell damage" and { "Spell" } or class == "Hunter" and { "Melee", "Ranged" }
 		or (class == "Paladin" or class == "Shaman") and { "Melee", "Spell" } or { "Melee" }
-	for _, k in ipairs(stats) do
-		k = "PseudoStat" .. k .. "HitPercent"
-		out[k] = max(out[k] or 0, hit)
+end
+
+-- A copy of a build's weights with hit at its below-cap value (or SixtySim's, if higher), and
+-- what hit is worth past the cap (nil: this build has no second number).
+local function WithHit(key, class, ref, raw)
+	local like = HIT_LIKE[key]
+	local hit = ns.HitWeights[like or key]
+	if not hit then return raw end
+	local out, below = {}, like and 0 or hit[1]
+	for stat, w in pairs(raw) do out[stat] = w end
+	local stats = HitStats(class, ref)
+	for i, k in ipairs(stats) do
+		stats[i] = "PseudoStat" .. k .. "HitPercent"
+		below = max(below, raw[stats[i]] or 0)
 	end
-	return out
+	if below <= 0 then return raw end
+	for _, k in ipairs(stats) do out[k] = below end
+	return out, like and floor(below * hit[2] / hit[1] * 100 + 0.5) / 100 or hit[2]
 end
 
 ns.Modes = {
@@ -164,12 +191,13 @@ function ns.BuildSnapshot(opts)
 			if fac == "auto" or not byFaction[fac] then fac = (b.first and b.first[opts.fight]) or "alliance" end
 			local set = byFaction[fac] or byFaction.alliance or byFaction.horde
 			if set then
-				local raw = opts.mode == "forever" and WithHit(b.key, b.class, b.ref, set.s) or set.s
+				local raw, hitPast = set.s, nil
+				if opts.mode == "forever" then raw, hitPast = WithHit(b.key, b.class, b.ref, set.s) end
 				local values = ns.ToPawnValues(raw, opts.mode)
 				if next(values) then
 					snap.builds[#snap.builds + 1] = {
 						key = b.key, name = b.name, class = b.class, ref = b.ref, url = b.url,
-						faction = fac, race = set.race, raw = raw, values = values,
+						faction = fac, race = set.race, raw = raw, values = values, hitPast = hitPast,
 					}
 				end
 			end
@@ -205,6 +233,116 @@ local function PushToPawn(snap)
 	end
 end
 
+---------------------------------------------------------------------------------------------
+-- Two hit weights: Pawn holds one number per stat, so the scale of the build you play gets the
+-- below-cap weight until your hit is capped, then the past-cap one. Other builds stay below cap.
+---------------------------------------------------------------------------------------------
+
+local function Plain(v)
+	if issecretvalue and issecretvalue(v) then return nil end
+	return type(v) == "number" and v or nil
+end
+local function Read(f, ...)
+	if type(f) ~= "function" then return 0 end
+	local ok, v = pcall(f, ...)
+	if not ok then return 0 end
+	if issecretvalue and issecretvalue(v) then return nil end
+	return Plain(v) or 0
+end
+-- Hit % on the character sheet, or nil when the game hides it.
+function ns.SheetHit(spell)
+	local base, rating = Read(spell and GetSpellHitModifier or GetHitModifier), 0
+	local id = spell and CR_HIT_SPELL or not spell and CR_HIT_MELEE
+	if id then rating = Read(GetCombatRatingBonus, id) end
+	return base and rating and base + rating
+end
+
+-- Hit % on the worn gear, the most on one piece, and whether some item's data is still loading.
+function ns.GearHit()
+	local total, most, loading = 0, 0, false
+	for slot = 1, 18 do
+		local link = slot ~= 4 and GetInventoryItemLink("player", slot)
+		if link then
+			local ok, item = pcall(PawnGetItemData, link)
+			local hit = ok and item and item.Stats and (Plain(item.Stats.HitRating) or 0)
+			if hit then total, most = total + hit, max(most, hit) else loading = true end
+		end
+	end
+	return total, most, loading
+end
+
+-- The hit a build has and needs: have (nil when hidden), cap, true when it is counted on gear only.
+function ns.HitHave(b)
+	local cap = ns.GEAR_HIT_CAP[b.key]
+	if cap then return (ns.GearHit()), cap, true end
+	local spell = b.ref == "Spell damage"
+	return ns.SheetHit(spell), spell and ns.SPELL_HIT_CAP or ns.MELEE_HIT_CAP, false
+end
+
+-- The build in use: one picked by hand sticks until the talents point somewhere else.
+function ns.CurrentBuild()
+	local char, detect = SixtySimPawnCharDB, ns.DetectBuild()
+	if char.build and char.buildDetected ~= detect then char.build = nil end
+	return char.build and ns.AppliedBuild(char.build) and char.build or detect, detect
+end
+
+-- Switch over only when you are past the cap by your biggest hit piece, so Pawn never tells you to
+-- take off the hit that keeps you capped. Switch back when you drop below the cap.
+local loadTries = 0
+local function PastCap(b)
+	local have, cap = ns.HitHave(b)
+	local _, most, loading = ns.GearHit()
+	if loading and loadTries < 15 then return nil end
+	if not have then return false end
+	if SixtySimPawnCharDB.pastCap == b.key then return have >= cap - 0.05 end
+	return have >= cap + most - 0.05
+end
+
+-- The hit weight a build's scale should have now: weight, true when it is the past-cap one.
+function ns.HitNow(b)
+	if b.hitPast and b.key == ns.CurrentBuild() and SixtySimPawnCharDB.pastCap == b.key then return b.hitPast, true end
+	return b.values.HitRating, false
+end
+
+function ns.UpdateHit(quiet)
+	local applied = SixtySimPawnDB and SixtySimPawnDB.applied
+	if not (applied and SixtySimPawnCharDB and ns.PawnReady()) then return end
+	local char, current = SixtySimPawnCharDB, ns.CurrentBuild()
+	local b = current and ns.AppliedBuild(current)
+	-- Another class's build can only be a leftover; only the player's own counts.
+	local past = false
+	if b and b.class == ns.PlayerClass() and b.hitPast then past = PastCap(b) end
+	if past == nil then -- an item is still loading: leave things as they are and look again
+		loadTries = loadTries + 1
+		C_Timer.After(2, function() ns.UpdateHit(quiet) end)
+		past = char.pastCap == current
+	else
+		loadTries = 0
+	end
+	char.pastCap = past and current or nil
+	local changed
+	for _, o in ipairs(applied.builds) do
+		local name = ns.ScaleName(o.key)
+		local scale = PawnCommon.Scales[name]
+		if o.hitPast and scale and scale.Values then
+			local want, isPast = ns.HitNow(o)
+			if want == 0 then want = nil end
+			if scale.Values.HitRating ~= want then
+				scale.Values.HitRating = want
+				if PawnRecalculateScaleTotal then PawnRecalculateScaleTotal(name) end
+				if PawnInvalidateBestItemsForScale then PawnInvalidateBestItemsForScale(name) end
+				changed = true
+				if not quiet and o.key == current then
+					ns.Print(format(isPast and "%s: you are well past the hit cap, so 1%% hit now counts %s instead of %s."
+						or "%s: you are below the hit cap, so 1%% hit counts %s again (past the cap: %s).",
+						o.name, isPast and o.hitPast or o.values.HitRating, isPast and o.values.HitRating or o.hitPast))
+				end
+			end
+		end
+	end
+	if changed then ns.Refresh() end
+end
+
 -- Pawn calls this at login, once it is ready for provider scales.
 local function ProviderInit()
 	if SixtySimPawnDB and SixtySimPawnDB.applied then PushToPawn(SixtySimPawnDB.applied) end
@@ -224,6 +362,7 @@ function ns.Apply(opts)
 	if db.applied then db.previous = db.applied end
 	db.applied = snap
 	PushToPawn(snap)
+	ns.UpdateHit(true)
 	ns.Refresh()
 	return true, format("Applied %d SixtySim scales (data of %s, %s, %s).", #snap.builds, snap.generated or "?",
 		ns.FightLabel(snap.fight), snap.mode == "forever" and "Forever %" or "SixtySim string")
@@ -234,6 +373,7 @@ function ns.Revert()
 	if not db.previous then return false, "There is no earlier set to go back to." end
 	db.applied, db.previous = db.previous, db.applied
 	PushToPawn(db.applied)
+	ns.UpdateHit(true)
 	ns.Refresh()
 	return true, format("Back to the scales of %s (applied %s).", db.applied.generated or "?", db.applied.applied_at or "?")
 end
@@ -446,6 +586,16 @@ ns.DEFAULT_OPTS = DEFAULT_OPTS
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
+-- Gear and talents: wait until they settle, and until the fight is over.
+for _, e in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE",
+	"CHARACTER_POINTS_CHANGED" }) do pcall(events.RegisterEvent, events, e) end
+local hitPending, hitDirty
+local function CheckHit()
+	hitPending = nil
+	if InCombatLockdown and InCombatLockdown() then hitDirty = true return end
+	hitDirty = nil
+	ns.UpdateHit()
+end
 events:SetScript("OnEvent", function(self, event, arg1)
 	if event == "ADDON_LOADED" and arg1 == ADDON then
 		SixtySimPawnDB = SixtySimPawnDB or {}
@@ -478,6 +628,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
 				char.shownOnce = true
 				if n > 0 then ns.Print(format("Showing your class's %d SixtySim scales in Pawn. /ssscale opens the window.", n)) end
 			end
+			ns.UpdateHit(true)
 			local d = ns.Data()
 			if d and db.applied and d.generated and d.generated ~= db.applied.generated and db.seenDownload ~= d.generated then
 				db.seenDownload = d.generated
@@ -485,6 +636,9 @@ events:SetScript("OnEvent", function(self, event, arg1)
 			end
 		end
 		C_Timer.After(1, WhenPawnReady)
+	elseif event ~= "ADDON_LOADED" and not hitPending and (event ~= "PLAYER_REGEN_ENABLED" or hitDirty) then
+		hitPending = true
+		C_Timer.After(1, CheckHit)
 	end
 end)
 

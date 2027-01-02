@@ -636,8 +636,10 @@ local function BuildVisualPage(page)
 		if selected.kind == "sixtysim" and view == "sixtysim" then
 			for stat, w in pairs(selected.build.raw) do
 				local name, per = ns.StatInfo(stat)
+				if selected.build.hitPast and stat:find("HitPercent$") then name = name .. ", below cap" end
 				out[#out + 1] = { stat = stat, label = name, w = w, per = per }
 			end
+			if selected.build.hitPast then out[#out + 1] = { stat = "hitPast", label = "Hit, past cap", w = selected.build.hitPast, per = "1 %", hit = true } end
 		else
 			local values
 			if selected.kind == "sixtysim" then
@@ -647,7 +649,9 @@ local function BuildVisualPage(page)
 				values = s and s.Values or {}
 			end
 			for stat, w in pairs(values) do
-				out[#out + 1] = { stat = stat, label = stat, w = w, per = "point", pawn = stat }
+				local two = stat == "HitRating" and selected.kind == "sixtysim" and selected.build.hitPast
+				out[#out + 1] = { stat = stat, label = two and "HitRating, below cap" or stat, w = w, per = "point", pawn = stat }
+				if two then out[#out + 1] = { stat = "hitPast", label = "HitRating, past cap", w = two, per = "point", pawn = stat, hit = true } end
 			end
 		end
 		return out
@@ -659,8 +663,8 @@ local function BuildVisualPage(page)
 		end
 		local best, bestW
 		for _, e in ipairs(entries) do
-			if e.per == "point" and e.w == 1 then return e.stat end
-			if e.per == "point" and (not bestW or e.w > bestW) then best, bestW = e.stat, e.w end
+			if e.per == "point" and e.w == 1 and not e.hit then return e.stat end
+			if e.per == "point" and not e.hit and (not bestW or e.w > bestW) then best, bestW = e.stat, e.w end
 		end
 		return best
 	end
@@ -790,11 +794,6 @@ end
 -- Tab 3: Character
 ---------------------------------------------------------------------------------------------
 
--- Hit needed against a raid boss: SixtySim's figures, which are Classic's until Forever's are known.
--- Hit caps against a boss (level 63). Melee 8% (Wowhead's Forever guides). Spells miss 17% of the
--- time, but 1% of spells always miss, so only 16% hit can help.
-local SPELL_HIT_CAP, MELEE_HIT_CAP = 16, 8
-
 -- What one point of a stat costs an item, next to one point of a main stat (classic item
 -- budget). Used to rank "On new gear, look for" by what an item actually gives you.
 local BUDGET_COST = {
@@ -856,22 +855,12 @@ local function BestSchool(f)
 	return best
 end
 
--- Hit %, or nil when the game hides the number (then no hit card, instead of a false "0%").
-local function HitPercent(f, rating)
-	if type(f) == "function" and issecretvalue then
-		local ok, v = pcall(f)
-		if ok and issecretvalue(v) then return nil end
-	end
-	return (Call(f) or 0) + rating
-end
-
 local function PlayerStats()
 	local s = {}
 	s.sp = GetSpellBonusDamage and BestSchool(GetSpellBonusDamage) or nil
 	s.heal = Call(GetSpellBonusHealing)
 	s.scrit = GetSpellCritChance and BestSchool(GetSpellCritChance) or nil
-	local shitR = (CR_HIT_SPELL and Call(GetCombatRatingBonus, CR_HIT_SPELL)) or 0
-	s.shit = HitPercent(GetSpellHitModifier, shitR)
+	s.shit = ns.SheetHit(true) -- nil when the game hides it: then no hit card, instead of a false "0%"
 	s.shaste = Call(UnitSpellHaste, "player")
 	local base, pos, neg = Call(UnitAttackPower, "player")
 	s.ap = base and (base + (pos or 0) + (neg or 0)) or nil
@@ -879,8 +868,7 @@ local function PlayerStats()
 	s.rap = rb and (rb + (rp or 0) + (rn or 0)) or nil
 	s.crit = Call(GetCritChance)
 	s.rcrit = Call(GetRangedCritChance)
-	local mhitR = (CR_HIT_MELEE and Call(GetCombatRatingBonus, CR_HIT_MELEE)) or 0
-	s.hit = HitPercent(GetHitModifier, mhitR)
+	s.hit = ns.SheetHit(false)
 	s.haste = Call(GetMeleeHaste)
 	for i, key in ipairs({ "str", "agi", "sta", "int", "spi" }) do s[key] = select(2, Call(UnitStat, "player", i)) end
 	s.armor = select(2, Call(UnitArmor, "player"))
@@ -909,6 +897,7 @@ local function BuildCharPage(page)
 		buildKey = v
 		SixtySimPawnCharDB.build = v
 		SixtySimPawnCharDB.buildDetected = ns.DetectBuild()
+		ns.UpdateHit()
 		page:Draw()
 	end)
 	buildBtn:SetPoint("TOPLEFT", 16, -4)
@@ -1017,13 +1006,18 @@ local function BuildCharPage(page)
 		if role == "tank" then
 			Add("Armor", s.armor); Add("Dodge", s.dodge, "%.2f%%"); Add("Parry", s.parry, "%.2f%%"); Add("Block", s.block, "%.2f%%")
 		end
-		local hitHave, hitCap
-		if role == "caster" then hitHave, hitCap = s.shit, SPELL_HIT_CAP
-		elseif role == "physical" or role == "tank" then hitHave, hitCap = s.hit, MELEE_HIT_CAP end
+		local hitHave, hitCap, onGear
+		if role ~= "healer" then hitHave, hitCap, onGear = ns.HitHave(b) end
+		local hitBelow, _, hitIsPast = b.values.HitRating, ns.HitNow(b)
 		if hitHave then
-			L[#L + 1] = "\n" .. Colored(GOLD, "Hit cap") .. format("  %.1f%% of %d%%", hitHave, hitCap)
+			L[#L + 1] = "\n" .. Colored(GOLD, "Hit cap") .. format("  %.1f%% of %d%%%s", hitHave, hitCap, onGear and " from gear" or "")
 			L[#L + 1] = Bar(hitHave, hitCap)
-			L[#L + 1] = Colored(GREY, "Caps against a raid boss (level 63): melee 8%; spell 16% (17% miss, but 1% of spells always miss).")
+			if b.hitPast and hitBelow then
+				L[#L + 1] = format("+1%% below the cap: %s", Num(hitBelow)) .. (hitIsPast and "" or Colored(GREEN, "  (in Pawn now)"))
+				L[#L + 1] = format("+1%% past the cap: %s", Num(b.hitPast)) .. (hitIsPast and Colored(GREEN, "  (in Pawn now)") or "")
+			end
+			L[#L + 1] = Colored(GREY, onGear and "17% for spells on a raid boss, less your hit talent."
+				or "Raid boss (level 63): melee 8%, spell 17%.")
 		end
 		stats:SetText(table.concat(L, "\n"))
 
@@ -1095,8 +1089,9 @@ local function BuildCharPage(page)
 		-- Gear Issue: most urgent first. Red = fix now, orange = fix soon, green = fine, blue = tip.
 		local G = {}
 		if hitHave and not hitCapped then
-			G[#G + 1] = { sev = "red", fix = 1, title = format("Hit too low: %.1f%% of %d%%", hitHave, hitCap),
-				text = format("Get %.1f%% more hit before any other stat.", hitCap - hitHave) }
+			G[#G + 1] = { sev = "red", fix = 1, title = format("Hit too low: %.1f%% of %d%%%s", hitHave, hitCap, onGear and " from gear" or ""),
+				text = format("Get %.1f%% more.", hitCap - hitHave) .. (b.hitPast and hitBelow
+					and format(" +1%% is worth %s %s below the cap, %s past it.", Num(hitBelow), ref, Num(b.hitPast)) or "") }
 		end
 		if #empty > 0 then
 			G[#G + 1] = { sev = "red", fix = #empty, title = format("%d empty slot%s", #empty, #empty > 1 and "s" or ""),
@@ -1126,7 +1121,10 @@ local function BuildCharPage(page)
 		end
 		if hitHave and hitCapped then
 			G[#G + 1] = { sev = "green", title = format("Hit is capped (%.1f%%)", hitHave),
-				text = "Skip hit on new gear: more is wasted." }
+				text = (b.hitPast and b.hitPast >= 1 and hitBelow
+					and format("More hit still helps, but less: +1%% is worth %s %s, not %s.", Num(b.hitPast), ref, Num(hitBelow))
+					or "More hit does nothing: skip it on new gear.")
+					.. (b.hitPast and not hitIsPast and "\nPawn keeps the full value until you can lose any one piece and stay capped." or "") }
 		end
 		if #G == 0 then G[1] = { sev = "green", title = "No gear issues", text = "Nothing to fix right now." } end
 		Heading(h2, "Gear Issue", Count(G))
@@ -1173,11 +1171,8 @@ local function BuildCharPage(page)
 	end
 
 	function page:Refresh()
-		local char = SixtySimPawnCharDB
-		local detect = ns.DetectBuild()
-		-- A build picked by hand sticks until the talents point somewhere else.
-		if char.build and char.buildDetected ~= detect then char.build = nil end
-		buildKey = (char.build and ns.AppliedBuild(char.build) and char.build) or detect
+		local detect
+		buildKey, detect = ns.CurrentBuild()
 		if not (buildKey and ns.AppliedBuild(buildKey)) then
 			local mine = ns.BuildsOfClass(ns.PlayerClass())
 			buildKey = mine[1] and mine[1].key

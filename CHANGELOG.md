@@ -3,7 +3,10 @@
 ## 1.0.3.1-alpha (2027-01-01)
 
 - Hit and crit gear now scores correctly as soon as you press Add New Pawn Scales. Until the next /reload or login, casters and healers got 0 for it, and paladins and Enhancement shamans could get it counted twice.
-- Every damage and threat scale now has a real hit weight: what 1% hit is worth while you are below the cap, measured with SixtySim's simulator. Fire, Frost and Beast Mastery had none, and many others were close to 0 because SixtySim's gear is already capped. Once the Gearing Analyzer says your hit is capped, ignore extra hit on items.
+- Every damage and threat scale now has two hit weights: what 1% hit is worth below the cap and what it is worth past it, measured with SixtySim's simulator on WoW Forever rules. Before, Fire, Frost and Beast Mastery had no hit weight and many others were close to 0, because SixtySim's gear is already capped.
+- 60 Scale switches the scale of the build you play by itself: full value until you are past the cap by your biggest hit piece, the lower one after that, and back again when you drop below the cap. It says so in chat.
+- Both numbers show in the Stat Visualizer and in the Gearing Analyzer, with the one Pawn uses now.
+- The spell hit cap is now 17%, not 16%: Forever no longer has Classic's 1% of spells that always miss. Frost, Frostfire, Shadow and Smite count hit on your gear, less what their hit talent gives (11%, 14%, 12% and 5%).
 
 ## 1.0.3-alpha (2027-01-01)
 

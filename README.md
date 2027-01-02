@@ -12,7 +12,7 @@ Not affiliated with SixtySim or Pawn. Stat weights: SixtySim (sixtysim.com), use
 
 - **Scale Updater:** adds SixtySim's Pawn scales for every class and spec (49 builds). It only adds and updates its own scales; your Pawn scales are never changed. One click shows only your class's new scales in tooltips, and one click restores everything.
 - **Stat Visualizer:** shows each scale with one base stat = 1 and every other stat weighted against it.
-- **Character Gearing Analyzer:** reads your talents (including feral bear vs cat), then lists your gear issues and enchant issues as numbered cards, with SixtySim's best-in-slot enchants and your hit against the boss cap (melee 8%, spell 16%).
+- **Character Gearing Analyzer:** reads your talents (including feral bear vs cat), then lists your gear issues and enchant issues as numbered cards, with SixtySim's best-in-slot enchants and your hit against the boss cap (melee 8%, spell 17%).
 - **Minimap button:** left-click opens the window, right-click opens Pawn, drag to move.
 
 ## Screenshots
