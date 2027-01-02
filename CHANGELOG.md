@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3.1-alpha (2027-01-01)
+
+- Hit and crit gear now scores correctly as soon as you press Add New Pawn Scales. Until the next /reload or login, casters and healers got 0 for it, and paladins and Enhancement shamans could get it counted twice.
+
 ## 1.0.3-alpha (2027-01-01)
 
 - Gearing Analyzer: two-handed weapons with no enchant are now flagged for builds where SixtySim lists only plain weapon enchants.
