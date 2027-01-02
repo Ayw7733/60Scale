@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3-alpha (2027-01-01)
+
+- Gearing Analyzer: two-handed weapons with no enchant are now flagged for builds where SixtySim lists only plain weapon enchants.
+- Gearing Analyzer: a one-handed weapon with no enchant is now flagged even when SixtySim lists only two-hander enchants.
+- Gearing Analyzer: no more false "0% hit" card when the game hides your hit number.
+- Update job: if an upload to CurseForge fails, the next run tries again.
+
 ## 1.0.2-alpha (2026-12-28)
 
 - Gearing Analyzer: hovering your own gear shows one tooltip, without the "Equipped" copy of the same item next to it.
