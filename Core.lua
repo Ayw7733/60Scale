@@ -63,6 +63,39 @@ local PercentStats = {
 }
 local MergedStats = { SpellCritRating = "CritRating", SpellHitRating = "HitRating", SpellHasteRating = "HasteRating" }
 
+-- What 1% hit is worth below the hit cap, in points of the build's reference stat. SixtySim weighs hit
+-- on gear that is already at the cap, so it gives little or none. Measured 2027-01-02 on the simulator at
+-- sixtysim.com, 1 boss 3 min, Phase 1 set: the damage (tanks: threat) lost with 6% less hit, per 1%,
+-- divided by what 1 point of the reference stat adds; 2500 fights a run. Pawn can't lower a weight at
+-- the cap, so the Gearing Analyzer says when hit is capped. Builds not listed keep SixtySim's weight:
+-- healers, and the tank sets that are not about threat alone.
+ns.HitBelowCap = {
+	balance = 11.3, feral = 7.8, feral_bear = 25.8,
+	beast_mastery = 11.4, marksmanship_lone_wolf = 13, marksmanship = 15.3, survival_weave = 13, survival_melee = 15.8,
+	fire = 17.8, frost = 15.2, arcane = 18.1, frostfire = 17.4,
+	retribution = 31.5, retribution_classic = 24.9, shockadin = 30.6, prot_paladin = 51.3,
+	shadow = 12.8, smite = 8.6,
+	combat_swords = 20.7, mutilate = 25.3, subtlety = 26.6,
+	elemental = 16.6, enhancement = 73.5,
+	affliction = 7.1, demonology = 13.9, destruction_succubus = 12.6, destruction = 13.7, ds_ruin = 11.7,
+	fury = 21.1, fury_2h = 21.8, arms = 23, prot_warrior = 20, prot_warrior_furyprot = 16.6,
+}
+
+-- A copy of a build's weights with hit at its below-cap value, unless SixtySim's is higher.
+local function WithHit(key, class, ref, raw)
+	local hit = ns.HitBelowCap[key]
+	if not hit then return raw end
+	local out = {}
+	for stat, w in pairs(raw) do out[stat] = w end
+	local stats = ref == "Spell damage" and { "Spell" } or class == "Hunter" and { "Melee", "Ranged" }
+		or (class == "Paladin" or class == "Shaman") and { "Melee", "Spell" } or { "Melee" }
+	for _, k in ipairs(stats) do
+		k = "PseudoStat" .. k .. "HitPercent"
+		out[k] = max(out[k] or 0, hit)
+	end
+	return out
+end
+
 ns.Modes = {
 	{ id = "forever", label = "Fixed for Forever (use this)", tip = "Forever gear says \"+1% crit\". This values that 1% the way SixtySim measured it, so crit, hit and haste items score right." },
 	{ id = "sixtysim", label = "Copy of the website", tip = "Exactly the site's \"Copy Pawn string\". It counts \"+1% crit\" as 1 rating point, so crit, hit and haste gear scores far too low." },
@@ -131,11 +164,12 @@ function ns.BuildSnapshot(opts)
 			if fac == "auto" or not byFaction[fac] then fac = (b.first and b.first[opts.fight]) or "alliance" end
 			local set = byFaction[fac] or byFaction.alliance or byFaction.horde
 			if set then
-				local values = ns.ToPawnValues(set.s, opts.mode)
+				local raw = opts.mode == "forever" and WithHit(b.key, b.class, b.ref, set.s) or set.s
+				local values = ns.ToPawnValues(raw, opts.mode)
 				if next(values) then
 					snap.builds[#snap.builds + 1] = {
 						key = b.key, name = b.name, class = b.class, ref = b.ref, url = b.url,
-						faction = fac, race = set.race, raw = set.s, values = values,
+						faction = fac, race = set.race, raw = raw, values = values,
 					}
 				end
 			end

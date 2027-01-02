@@ -3,6 +3,7 @@
 ## 1.0.3.1-alpha (2027-01-01)
 
 - Hit and crit gear now scores correctly as soon as you press Add New Pawn Scales. Until the next /reload or login, casters and healers got 0 for it, and paladins and Enhancement shamans could get it counted twice.
+- Every damage and threat scale now has a real hit weight: what 1% hit is worth while you are below the cap, measured with SixtySim's simulator. Fire, Frost and Beast Mastery had none, and many others were close to 0 because SixtySim's gear is already capped. Once the Gearing Analyzer says your hit is capped, ignore extra hit on items.
 
 ## 1.0.3-alpha (2027-01-01)
 
