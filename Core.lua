@@ -52,15 +52,16 @@ local PointStats = {
 -- CritRating = 1 and HasteRating = 1. So in Forever mode those Pawn stats take SixtySim's
 -- "per 1 %" weights instead of its per-rating-point ones. When several SixtySim stats feed one
 -- Pawn stat (a hunter's melee and ranged crit), the largest weight is used, not the sum.
+-- Forever gear has one hit, one crit and one haste for melee and spells alike, and Pawn folds its
+-- Spell* stats into them, but only at login. So they are never sent: until the next /reload,
+-- hit and crit gear would score 0 for casters.
 local RatingStats = { StatHitRating = true, StatCritRating = true, StatHasteRating = true }
 local PercentStats = {
-	CritRating = { "PseudoStatMeleeCritPercent", "PseudoStatRangedCritPercent" },
-	HitRating = { "PseudoStatMeleeHitPercent", "PseudoStatRangedHitPercent" },
+	CritRating = { "PseudoStatMeleeCritPercent", "PseudoStatRangedCritPercent", "PseudoStatSpellCritPercent" },
+	HitRating = { "PseudoStatMeleeHitPercent", "PseudoStatRangedHitPercent", "PseudoStatSpellHitPercent" },
 	HasteRating = { "PseudoStatMeleeHastePercent", "PseudoStatSpellHastePercent" },
-	SpellCritRating = { "PseudoStatSpellCritPercent" },
-	SpellHitRating = { "PseudoStatSpellHitPercent" },
-	SpellHasteRating = { "PseudoStatSpellHastePercent" },
 }
+local MergedStats = { SpellCritRating = "CritRating", SpellHitRating = "HitRating", SpellHasteRating = "HasteRating" }
 
 ns.Modes = {
 	{ id = "forever", label = "Fixed for Forever (use this)", tip = "Forever gear says \"+1% crit\". This values that 1% the way SixtySim measured it, so crit, hit and haste items score right." },
@@ -160,7 +161,10 @@ local function PushToPawn(snap)
 	if not (snap and PawnCommon and PawnScaleProviders and PawnScaleProviders[ns.PROVIDER]) then return end
 	for _, b in ipairs(snap.builds) do
 		local values = {}
-		for k, v in pairs(b.values) do values[k] = v end -- Pawn keeps and edits this table
+		for k, v in pairs(b.values) do -- a copy: Pawn keeps and edits this table
+			k = MergedStats[k] or k -- sets saved by 1.0.3 and older still hold the Spell* stats
+			if not values[k] or v > values[k] then values[k] = v end
+		end
 		PawnAddPluginScale(ns.PROVIDER, b.key, "SixtySim: " .. b.name, ClassColor(b.class), values)
 		local scale = PawnCommon.Scales[ns.ScaleName(b.key)]
 		if scale then scale.ClassID = ns.ClassIDs[b.class] end
