@@ -2,8 +2,8 @@
 # SixtySim has simmed it). If the numbers changed, commit Data.lua and publish a new file to
 # CurseForge, so everyone using the CurseForge app gets them automatically.
 #
-# A version is finished when "## Version" in 60Scale.toc is raised. Each uploaded version gets the tag
-# v<version>; no tag means it is still waiting, and Friday's run uploads it even with unchanged numbers.
+# A version is finished when "## Version" in 60Scale.toc is raised. .github/released-version holds
+# the last uploaded one. If they differ, a version is waiting and Friday's run uploads it even with unchanged numbers.
 #
 # Needs one repository secret: CF_API_TOKEN (CurseForge > Profile > API tokens).
 name: Twice-weekly SixtySim update
@@ -66,9 +66,9 @@ jobs:
           CRON: ${{ github.event.schedule }}
         run: |
           base=$(grep -oP '^## Version: \K\S+' 60Scale.toc)
-          tag=$(git ls-remote --tags origin "refs/tags/v$base")
+          last=$(tr -d '[:space:]' < .github/released-version)
           echo "version=$base" >> "$GITHUB_OUTPUT"
-          if [ -n "$tag" ]; then
+          if [ "$base" = "$last" ]; then
             echo "release=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Version $base is already on CurseForge."
           elif [ "$CRON" = '17 6 * * 5' ]; then
@@ -135,24 +135,18 @@ jobs:
           echo
           echo "Published $FILE to CurseForge."
 
-      - name: Mark the version as released
+      # After the upload: if CurseForge fails, the next run still sees the change and tries again.
+      - name: Commit the new data and the released version
         if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || steps.waiting.outputs.release == 'true' || inputs.force)
         shell: bash
         env:
-          TAG: v${{ steps.waiting.outputs.version }}
+          VERSION: ${{ steps.waiting.outputs.version }}
+          GEN: ${{ steps.diff.outputs.generated }}
         run: |
-          if [ -z "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
-            git tag "$TAG"
-            git push origin "refs/tags/$TAG"
-          fi
-
-      # After the upload: if CurseForge fails, the next run still sees the change and tries again.
-      - name: Commit the new data
-        if: github.ref == 'refs/heads/main' && steps.diff.outputs.changed == 'true'
-        shell: bash
-        run: |
+          echo "$VERSION" > .github/released-version
+          git add Data.lua .github/released-version
+          if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add Data.lua
-          git commit -m "SixtySim data of ${{ steps.diff.outputs.generated }}"
+          git commit -m "Released $VERSION with SixtySim data of $GEN"
           git push
