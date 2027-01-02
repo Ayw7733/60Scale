@@ -3,15 +3,18 @@
 # CurseForge, so everyone using the CurseForge app gets them automatically.
 #
 # A version is finished when "## Version" in 60Scale.toc is raised. .github/released-version holds
-# the last uploaded one. If they differ, a version is waiting and Friday's run uploads it even with unchanged numbers.
+# the last uploaded one. If they differ, the push that raised it uploads it right away; if that fails,
+# the next Tuesday or Friday run tries again. Commits that don't raise the version upload nothing.
 #
 # Needs one repository secret: CF_API_TOKEN (CurseForge > Profile > API tokens).
 name: Twice-weekly SixtySim update
 
 on:
   schedule:
-    - cron: '17 6 * * 2'   # 06:17 UTC every Tuesday: release only when the numbers changed
-    - cron: '17 6 * * 5'   # every Friday: also release a finished version that is still waiting
+    - cron: '17 6 * * 2,5'   # 06:17 UTC every Tuesday and Friday
+  push:
+    branches: [main]
+    paths: [60Scale.toc, .github/workflows/sixtysim-update.yml]
   workflow_dispatch:
     inputs:
       force:
@@ -34,6 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # the branch tip, so a queued run sees what the run before it released
 
       - name: Download SixtySim stat weights
         shell: pwsh
@@ -59,25 +64,24 @@ jobs:
           echo "generated=$gen" >> "$GITHUB_OUTPUT"
           echo "tuning=$tuning" >> "$GITHUB_OUTPUT"
 
-      - name: Is a finished version waiting?
-        id: waiting
+      - name: Release now?
+        id: release
         shell: bash
         env:
-          CRON: ${{ github.event.schedule }}
+          EVENT: ${{ github.event_name }}
+          CHANGED: ${{ steps.diff.outputs.changed }}
+          FORCE: ${{ inputs.force }}
         run: |
           base=$(grep -oP '^## Version: \K\S+' 60Scale.toc)
           last=$(tr -d '[:space:]' < .github/released-version)
           echo "version=$base" >> "$GITHUB_OUTPUT"
-          if [ "$base" = "$last" ]; then
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Version $base is already on CurseForge."
-          elif [ "$CRON" = '17 6 * * 5' ]; then
-            echo "release=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Version $base is waiting; releasing it."
-          else
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Version $base is waiting for Friday's run, or for new numbers."
-          fi
+          go=false; why="$base is already on CurseForge and there is nothing new to release."
+          # New numbers go out on Tuesday and Friday only, not with an ordinary commit.
+          if [ "$CHANGED" = true ] && [ "$EVENT" != push ]; then go=true; why="SixtySim has new numbers."; fi
+          if [ "$base" != "$last" ]; then go=true; why="Version $base is not on CurseForge yet."; fi
+          if [ "$FORCE" = true ]; then go=true; why="Forced by hand."; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "::notice::Release: $go. $why"
 
       # Runs every time, uploads nothing: a dead token should fail here, not on the day the numbers change.
       - name: Check the CurseForge token
@@ -95,7 +99,7 @@ jobs:
           echo "::notice::CurseForge accepted the token. WoW Forever versions: $names"
 
       - name: Build the zip
-        if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || steps.waiting.outputs.release == 'true' || inputs.force)
+        if: github.ref == 'refs/heads/main' && steps.release.outputs.go == 'true'
         id: zip
         shell: bash
         run: |
@@ -110,7 +114,7 @@ jobs:
           echo "file=60Scale-$ver.zip" >> "$GITHUB_OUTPUT"
 
       - name: Publish to CurseForge
-        if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || steps.waiting.outputs.release == 'true' || inputs.force)
+        if: github.ref == 'refs/heads/main' && steps.release.outputs.go == 'true'
         shell: bash
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -137,10 +141,10 @@ jobs:
 
       # After the upload: if CurseForge fails, the next run still sees the change and tries again.
       - name: Commit the new data and the released version
-        if: github.ref == 'refs/heads/main' && (steps.diff.outputs.changed == 'true' || steps.waiting.outputs.release == 'true' || inputs.force)
+        if: github.ref == 'refs/heads/main' && steps.release.outputs.go == 'true'
         shell: bash
         env:
-          VERSION: ${{ steps.waiting.outputs.version }}
+          VERSION: ${{ steps.release.outputs.version }}
           GEN: ${{ steps.diff.outputs.generated }}
         run: |
           echo "$VERSION" > .github/released-version
@@ -149,4 +153,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "Released $VERSION with SixtySim data of $GEN"
+          git pull -q --rebase   # main may have moved during the run
           git push
